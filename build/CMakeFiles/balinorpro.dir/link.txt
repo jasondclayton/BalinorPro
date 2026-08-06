@@ -1,0 +1,1 @@
+/usr/bin/g++ -g CMakeFiles/balinorpro.dir/src/balinorpro.cpp.o CMakeFiles/balinorpro.dir/src/indipowerinterface.cpp.o -o balinorpro  /usr/lib/x86_64-linux-gnu/libindidriver.so /usr/lib/x86_64-linux-gnu/libindiAlignmentDriver.so 

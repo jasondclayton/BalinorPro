@@ -1,0 +1,2 @@
+/usr/bin/balinorpro
+/usr/share/indi/indi_balinorpro.xml

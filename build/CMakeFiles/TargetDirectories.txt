@@ -1,0 +1,7 @@
+/home/jason/prg/gitBalinor/build/CMakeFiles/balinorpro.dir
+/home/jason/prg/gitBalinor/build/CMakeFiles/edit_cache.dir
+/home/jason/prg/gitBalinor/build/CMakeFiles/rebuild_cache.dir
+/home/jason/prg/gitBalinor/build/CMakeFiles/list_install_components.dir
+/home/jason/prg/gitBalinor/build/CMakeFiles/install.dir
+/home/jason/prg/gitBalinor/build/CMakeFiles/install/local.dir
+/home/jason/prg/gitBalinor/build/CMakeFiles/install/strip.dir
