@@ -83,6 +83,26 @@ el driver (ver constantes en
 | `PF#`   | Reiniciar el dispositivo                   |
 | `PV`    | Consultar versión de firmware               |
 
+
+## Aviso sobre el controlador no oficial
+
+Este es un controlador (**driver**) **no oficial** para el enfocador **RBFocus/BalinorPro** compatible con INDI.
+
+El controlador ha sido desarrollado de forma independiente porque, en el momento de su creación, no existía un controlador nativo para este dispositivo dentro del ecosistema **INDI/Ekos**.
+
+Ha sido probado con una unidad **BalinorPro v2**, adquirida allá por **2022**, funcionando correctamente con esa versión de hardware y firmware en el entorno de pruebas del autor.
+
+Debe tenerse en cuenta que el fabricante del hardware puede modificar el firmware, el protocolo de comunicaciones o el propio diseño del dispositivo en futuras revisiones. En consecuencia, no se puede garantizar la compatibilidad con versiones posteriores o diferentes del equipo.
+
+Este software se distribuye **"tal cual"**, sin garantía de ningún tipo. Su utilización es responsabilidad exclusiva del usuario. Antes de emplearlo en sesiones de captura desatendidas o críticas, verifique siempre que el funcionamiento del dispositivo es el esperado.
+
+El autor no mantiene ninguna relación comercial con el fabricante del hardware **RBFocus/BalinorPro**, ni este controlador está respaldado o certificado por dicho fabricante.
+
+Se agradecen las contribuciones, la notificación de errores, la información sobre el protocolo de comunicaciones y cualquier comentario relacionado con la compatibilidad del controlador.
+
+
+
+
 ## Problemas conocidos
 
 - **Handshake y primeras lecturas poco fiables tras conectar**: en pruebas de
