@@ -141,27 +141,28 @@ bool BalinorPro::initProperties()
 
             // Power Width Modulation PWM interfaces, UI V2.
 
-                // PWM1: OFF/ON/AUTO. Intensity is only editable while ON;
-                // it starts locked (IP_RO) until the real mode is known
-                // right after connecting (see updateProperties()).
+                // PWM1: OFF/ON/AUTO. The intensity field is always
+                // editable (IP_RW); ISNewNumber rejects writes unless the
+                // mode is actually ON.
                 IUFillSwitch(&PWMONE[0], "PWM_One_OFF","OFF",ISS_OFF);
                 IUFillSwitch(&PWMONE[1], "PWM_One_ON","ON",ISS_OFF);
                 IUFillSwitch(&PWMONE[2], "PWM_One_AUTO","AUTO",ISS_OFF);
-                // TODO: raw value sent as-is to the device for now, range
-                // unknown; rescale to 0-100% once the real max is known.
-                IUFillNumber(&PIValue[0], "PWM1_INTENSITY_VALUE","Raw value (test)","%.f",0,65535,1,0);
+                // Sent to the device as-is: the firmware's PWM curve is a
+                // function of dew-point temperature, not a linear
+                // percentage, so a raw value is what it actually expects.
+                IUFillNumber(&PIValue[0], "PWM1_INTENSITY_VALUE","Raw value","%.f",0,65535,1,0);
                 IUFillSwitchVector(&PWMONESP,PWMONE,3,getDeviceName(),"PWM_1","PWM 1",POWER_TAB,
                                    IP_RW,ISR_ATMOST1,60,IPS_IDLE);
-                IUFillNumberVector(&PIValues[0], &PIValue[0], 1, getDeviceName(), "PWM1_INTENSITY","",POWER_TAB, IP_RO, 0,IPS_IDLE);
+                IUFillNumberVector(&PIValues[0], &PIValue[0], 1, getDeviceName(), "PWM1_INTENSITY","",POWER_TAB, IP_RW, 0,IPS_IDLE);
 
                 // PWM2: same OFF/ON/AUTO behavior as PWM1.
                 IUFillSwitch(&PWM2S[0], "PWM_Two_OFF","OFF",ISS_OFF);
                 IUFillSwitch(&PWM2S[1], "PWM_Two_ON","ON",ISS_OFF);
                 IUFillSwitch(&PWM2S[2], "PWM_Two_AUTO","AUTO",ISS_OFF);
-                IUFillNumber(&PIValue[1], "PWM2_INTENSITY_VALUE","Raw value (test)","%.f",0,65535,1,0);
+                IUFillNumber(&PIValue[1], "PWM2_INTENSITY_VALUE","Raw value","%.f",0,65535,1,0);
                 IUFillSwitchVector(&PWM2SP,PWM2S,3,getDeviceName(),"PWM_2","PWM 2",POWER_TAB,
                                    IP_RW,ISR_ATMOST1,60,IPS_IDLE);
-                IUFillNumberVector(&PIValues[1], &PIValue[1], 1, getDeviceName(), "PWM2_INTENSITY","",POWER_TAB, IP_RO, 0,IPS_IDLE);
+                IUFillNumberVector(&PIValues[1], &PIValue[1], 1, getDeviceName(), "PWM2_INTENSITY","",POWER_TAB, IP_RW, 0,IPS_IDLE);
 
     ////////////////////////////////////////////////////////////////////////////
     /// Serial Connection
@@ -220,17 +221,18 @@ bool BalinorPro::updateProperties()
         defineProperty(&PI4SP);
         defineProperty(&PI5SP);
 
-        // Reflect the mode actually read from the hardware in the switches,
-        // and only allow editing the intensity slider while ON.
+        // Reflect the mode actually read from the hardware in the switches.
+        // The intensity fields are always editable (IP_RW); ISNewNumber is
+        // the sole gatekeeper for "only while ON", since toggling
+        // permission via delete+redefine caused more problems than it
+        // solved (see syncPowerSwitchDisplay()'s header comment).
         IUResetSwitch(&PWMONESP);
         if (BalinorData.pwm1Mode >= 0 && BalinorData.pwm1Mode <= 2)
             PWMONE[BalinorData.pwm1Mode].s = ISS_ON;
-        PIValues[0].p = (BalinorData.pwm1Mode == 1) ? IP_RW : IP_RO;
 
         IUResetSwitch(&PWM2SP);
         if (BalinorData.pwm2Mode >= 0 && BalinorData.pwm2Mode <= 2)
             PWM2S[BalinorData.pwm2Mode].s = ISS_ON;
-        PIValues[1].p = (BalinorData.pwm2Mode == 1) ? IP_RW : IP_RO;
 
         defineProperty(&PWMONESP);
         defineProperty(&PIValues[0]);
@@ -409,8 +411,8 @@ bool BalinorPro::ISNewSwitch(const char * dev, const char * name, ISState * stat
 
         // Balinor PWM
 
-            // PWM1: OFF/ON/AUTO. The intensity slider (PIValues[0]) is only
-            // editable while ON; locked (IP_RO) otherwise.
+            // PWM1: OFF/ON/AUTO. The intensity slider (PIValues[0]) stays
+            // always editable; ISNewNumber rejects the write if not ON.
                 if (!strcmp(name, PWMONESP.name))
                 {
                     PWMONESP.s = IPS_BUSY;
@@ -419,8 +421,6 @@ bool BalinorPro::ISNewSwitch(const char * dev, const char * name, ISState * stat
 
                     PWMONESP.s = setPWM1Mode(mode) ? IPS_OK : IPS_ALERT;
                     IDSetSwitch(&PWMONESP, nullptr);
-
-                    setPWM1ValueEditable(mode == 1);
                 }
 
             // PWM2: same OFF/ON/AUTO behavior as PWM1.
@@ -432,8 +432,6 @@ bool BalinorPro::ISNewSwitch(const char * dev, const char * name, ISState * stat
 
                     PWM2SP.s = setPWM2Mode(mode) ? IPS_OK : IPS_ALERT;
                     IDSetSwitch(&PWM2SP, nullptr);
-
-                    setPWM2ValueEditable(mode == 1);
                 }
 
         // Reboot
@@ -719,15 +717,16 @@ bool BalinorPro::readPW1()
     bool resultado = false;
     char res[RBFOCUS_LEN]={0};
     strncpy(res,"\0", RBFOCUS_LEN);
-    int valor;
+    int valor = -1;
     int rc;
 
     if (sendCommand(READ_PI1,res))
     {
         rc=sscanf(res, "%i#", &valor);
+        LOGF_INFO("PW1 raw response: '%s' -> parsed rc=%d valor=%d", res, rc, valor);
         if (rc > 0)
         {
-            if (valor==1) BalinorData.s1 = 1; else BalinorData.s1 = 0;
+            if (valor) BalinorData.s1 = 1; else BalinorData.s1 = 0;
             resultado = BalinorData.s1;
         }
     }
@@ -743,12 +742,13 @@ bool BalinorPro::readPW2()
     bool resultado = false;
     char res[RBFOCUS_LEN]={0};
     strncpy(res,"\0", RBFOCUS_LEN);
-    int valor;
+    int valor = -1;
     int rc;
 
     if (sendCommand(READ_PI2,res))
     {
         rc=sscanf(res, "%i#", &valor);
+        LOGF_INFO("PW2 raw response: '%s' -> parsed rc=%d valor=%d", res, rc, valor);
         if (rc > 0)
         {
             if (valor) BalinorData.s2 = 1; else BalinorData.s2 = 0;
@@ -768,12 +768,13 @@ bool BalinorPro::readPW3()
     bool resultado = false;
     char res[RBFOCUS_LEN]={0};
     strncpy(res,"\0", RBFOCUS_LEN);
-    int valor;
+    int valor = -1;
     int rc;
 
     if (sendCommand(READ_PI3,res))
     {
         rc=sscanf(res, "%i#", &valor);
+        LOGF_INFO("PW3 raw response: '%s' -> parsed rc=%d valor=%d", res, rc, valor);
         if (rc > 0)
         {
             if (valor) BalinorData.s3 = 1; else BalinorData.s3 = 0;
@@ -793,12 +794,13 @@ bool BalinorPro::readPW4()
     bool resultado = false;
     char res[RBFOCUS_LEN]={0};
     strncpy(res,"\0", RBFOCUS_LEN);
-    int valor;
+    int valor = -1;
     int rc;
 
     if (sendCommand(READ_PI4,res))
     {
         rc=sscanf(res, "%i#", &valor);
+        LOGF_INFO("PW4 raw response: '%s' -> parsed rc=%d valor=%d", res, rc, valor);
         if (rc > 0)
         {
             if (valor) BalinorData.s4 = 1; else BalinorData.s4 = 0;
@@ -818,12 +820,13 @@ bool BalinorPro::readPW5()
     bool resultado = false;
     char res[RBFOCUS_LEN]={0};
     strncpy(res,"\0", RBFOCUS_LEN);
-    int valor;
+    int valor = -1;
     int rc;
 
     if (sendCommand(READ_PI5,res))
     {
         rc=sscanf(res, "%i#", &valor);
+        LOGF_INFO("PW5 raw response: '%s' -> parsed rc=%d valor=%d", res, rc, valor);
         if (rc > 0)
         {
             if (valor) BalinorData.s5 = 1; else BalinorData.s5 = 0;
@@ -932,7 +935,7 @@ bool BalinorPro::setPWM1Mode(int mode)
     std::string cmd = std::string(CONMUTE_PW1MODE_A) + std::to_string(mode) + CIERRECMD;
     std::strncpy(cmdexe, cmd.c_str(), sizeof(cmdexe) - 1);
 
-    LOGF_INFO("Setting PWM1 mode to %d, sending cmd: %s", mode, cmdexe);
+    LOGF_DEBUG("Setting PWM1 mode to %d, sending cmd: %s", mode, cmdexe);
     if (sendcmd(cmdexe))
     {
         BalinorData.pwm1Mode = mode;
@@ -949,7 +952,7 @@ bool BalinorPro::setPWM2Mode(int mode)
     std::string cmd = std::string(CONMUTE_PW2MODE_A) + std::to_string(mode) + CIERRECMD;
     std::strncpy(cmdexe, cmd.c_str(), sizeof(cmdexe) - 1);
 
-    LOGF_INFO("Setting PWM2 mode to %d, sending cmd: %s", mode, cmdexe);
+    LOGF_DEBUG("Setting PWM2 mode to %d, sending cmd: %s", mode, cmdexe);
     if (sendcmd(cmdexe))
     {
         BalinorData.pwm2Mode = mode;
@@ -966,7 +969,7 @@ bool BalinorPro::setPWM1Value(int rawValue)
     std::string cmd = std::string(CONMUTE_PW1_VALUE) + std::to_string(rawValue) + CIERRECMD;
     std::strncpy(cmdexe, cmd.c_str(), sizeof(cmdexe) - 1);
 
-    LOGF_INFO("Setting PWM1 raw intensity value to %d, sending cmd: %s", rawValue, cmdexe);
+    LOGF_DEBUG("Setting PWM1 raw intensity value to %d, sending cmd: %s", rawValue, cmdexe);
     if (sendcmd(cmdexe))
     {
         BalinorData.pwm1Value = rawValue;
@@ -983,7 +986,7 @@ bool BalinorPro::setPWM2Value(int rawValue)
     std::string cmd = std::string(CONMUTE_PW2_VALUE) + std::to_string(rawValue) + CIERRECMD;
     std::strncpy(cmdexe, cmd.c_str(), sizeof(cmdexe) - 1);
 
-    LOGF_INFO("Setting PWM2 raw intensity value to %d, sending cmd: %s", rawValue, cmdexe);
+    LOGF_DEBUG("Setting PWM2 raw intensity value to %d, sending cmd: %s", rawValue, cmdexe);
     if (sendcmd(cmdexe))
     {
         BalinorData.pwm2Value = rawValue;
@@ -994,90 +997,68 @@ bool BalinorPro::setPWM2Value(int rawValue)
     return false;
 }
 
-void BalinorPro::setPWM1ValueEditable(bool editable)
-{
-    if (PIValues[0].p == (editable ? IP_RW : IP_RO))
-        return;
-
-    if (isConnected())
-        deleteProperty(PIValues[0].name);
-
-    PIValues[0].p = editable ? IP_RW : IP_RO;
-
-    if (isConnected())
-        defineProperty(&PIValues[0]);
-}
-
-void BalinorPro::setPWM2ValueEditable(bool editable)
-{
-    if (PIValues[1].p == (editable ? IP_RW : IP_RO))
-        return;
-
-    if (isConnected())
-        deleteProperty(PIValues[1].name);
-
-    PIValues[1].p = editable ? IP_RW : IP_RO;
-
-    if (isConnected())
-        defineProperty(&PIValues[1]);
-}
 bool BalinorPro::sendcmd(const char * cmd)
 {
     int nbytes_written = 0, tty_rc = -1;
     tcflush(PortFD, TCIOFLUSH);
 
-    for (int i = 0; i < 1; i++)
+    LOGF_DEBUG("Tx: %s", cmd);
+    if ((tty_rc = tty_write_string(PortFD, cmd, &nbytes_written)) != TTY_OK)
     {
-        tcflush(PortFD, TCIOFLUSH);
+        char errorMessage[MAXRBUF];
+        tty_error_msg(tty_rc, errorMessage, MAXRBUF);
+        LOGF_ERROR("Serial error: %s", errorMessage);
+        return false;
+    }
 
-        LOGF_INFO("Tx: %s", cmd);
-        if ( (tty_rc = tty_write_string(PortFD, cmd, &nbytes_written)) != TTY_OK) {  continue;}
-
-            tcflush(PortFD, TCIOFLUSH);
-            return true;
-     }
+    // Wait for the bytes to actually leave the port before returning.
+    // Using tcflush(TCIOFLUSH) here (as before) is wrong: it can discard
+    // output that's been queued but not yet physically transmitted,
+    // silently dropping the very command we just sent.
+    tcdrain(PortFD);
     return true;
 }
 bool BalinorPro::sendCommand(const char * cmd, char * res)
 {
     int nbytes_read = 0, nbytes_written = 0, tty_rc = -1;
-    tcflush(PortFD, TCIOFLUSH);
 
-    for (int i = 0; i < 1; i++)
+    // The device is known to give an empty/corrupt response to the very
+    // first exchange or two right after a fresh connection (the same
+    // quirk Handshake() already retries around). Apply the same retry
+    // pattern here so it protects every read, not just the handshake.
+    for (int attempt = 1; attempt <= 3; attempt++)
     {
         tcflush(PortFD, TCIOFLUSH);
 
-        // LOGF_DEBUG("CMD <%s>", cmd);
-        if ( (tty_rc = tty_write_string(PortFD, cmd, &nbytes_written)) != TTY_OK)
+        if ((tty_rc = tty_write_string(PortFD, cmd, &nbytes_written)) != TTY_OK)
+        {
+            char errorMessage[MAXRBUF];
+            tty_error_msg(tty_rc, errorMessage, MAXRBUF);
+            LOGF_DEBUG("sendCommand('%s') attempt %d/3: write error: %s", cmd, attempt, errorMessage);
+            sleep(1);
             continue;
+        }
 
         if (!res)
         {
-            tcflush(PortFD, TCIOFLUSH);
+            // Fire-and-forget: nothing to validate, drain and done.
+            tcdrain(PortFD);
             return true;
         }
 
-
-        if ( (tty_rc = tty_nread_section(PortFD, res, RBFOCUS_LEN, stopChar, RBFOCUS_TIMEOUT, &nbytes_read)) != TTY_OK)
+        if ((tty_rc = tty_nread_section(PortFD, res, RBFOCUS_LEN, stopChar, RBFOCUS_TIMEOUT, &nbytes_read)) != TTY_OK
+                || nbytes_read == 0)
         {
+            LOGF_DEBUG("sendCommand('%s') attempt %d/3: empty/no response", cmd, attempt);
+            sleep(1);
             continue;
-            res[nbytes_read] = '\0';
-            LOGF_DEBUG("Read ERROR: %s",res);
         }
 
-        tcflush(PortFD, TCIOFLUSH);
         res[nbytes_read] = '\0';
-        // LOGF_DEBUG("\t\t>>Received %d bytes: %s\n",nbytes_read,res);
         return true;
     }
 
-    if (tty_rc != TTY_OK)
-    {
-        char errorMessage[MAXRBUF];
-        tty_error_msg(tty_rc, errorMessage, MAXRBUF);
-        LOGF_ERROR("Serial error: %s", errorMessage);
-    }
-
+    LOGF_ERROR("sendCommand('%s') failed after 3 attempts", cmd);
     return false;
 }
 
@@ -1122,8 +1103,58 @@ void BalinorPro::TimerHit()
         getSensorData();
         getPowerStatuses();
         getPWMModes();
+        syncPowerSwitchDisplay();
+        // PWM mode display is deliberately NOT auto-resynced every poll
+        // cycle like the power ports are: a mode transition here takes the
+        // device noticeably longer to settle than a simple relay toggle,
+        // so an immediate re-read after a click would just be stale and
+        // "correct" the display right back to the pre-click state. Only
+        // synced at connect time and from a real user click (ISNewSwitch).
 
     SetTimer(getCurrentPollingPeriod());
+}
+
+void BalinorPro::syncPowerSwitchDisplay()
+{
+    ISState s1 = (BalinorData.s1 == 1) ? ISS_ON : ISS_OFF;
+    if (PI1[0].s != s1)
+    {
+        PI1[0].s = s1;
+        PI1SP.s = (s1 == ISS_ON) ? IPS_OK : IPS_IDLE;
+        IDSetSwitch(&PI1SP, nullptr);
+    }
+
+    ISState s2 = (BalinorData.s2 == 1) ? ISS_ON : ISS_OFF;
+    if (PI2[0].s != s2)
+    {
+        PI2[0].s = s2;
+        PI2SP.s = (s2 == ISS_ON) ? IPS_OK : IPS_IDLE;
+        IDSetSwitch(&PI2SP, nullptr);
+    }
+
+    ISState s3 = (BalinorData.s3 == 1) ? ISS_ON : ISS_OFF;
+    if (PI3[0].s != s3)
+    {
+        PI3[0].s = s3;
+        PI3SP.s = (s3 == ISS_ON) ? IPS_OK : IPS_IDLE;
+        IDSetSwitch(&PI3SP, nullptr);
+    }
+
+    ISState s4 = (BalinorData.s4 == 1) ? ISS_ON : ISS_OFF;
+    if (PI4[0].s != s4)
+    {
+        PI4[0].s = s4;
+        PI4SP.s = (s4 == ISS_ON) ? IPS_OK : IPS_IDLE;
+        IDSetSwitch(&PI4SP, nullptr);
+    }
+
+    ISState s5 = (BalinorData.s5 == 1) ? ISS_ON : ISS_OFF;
+    if (PI5[0].s != s5)
+    {
+        PI5[0].s = s5;
+        PI5SP.s = (s5 == ISS_ON) ? IPS_OK : IPS_IDLE;
+        IDSetSwitch(&PI5SP, nullptr);
+    }
 }
 
 
@@ -1164,17 +1195,25 @@ bool BalinorPro::sendFirmware()
 
 bool BalinorPro::getPowerStatuses()
 {
-    bool resultado = false;
-
-    resultado = readPW1() && readPW2() && readPW3() && readPW4()  && readPW5();
-    return resultado;
+    // NOTE: each read*() below returns the port's actual ON/OFF value, not
+    // a "did the read succeed" flag, so these must NOT be short-circuited
+    // with && — a port simply being OFF would otherwise skip reading every
+    // port after it.
+    bool s1 = readPW1();
+    bool s2 = readPW2();
+    bool s3 = readPW3();
+    bool s4 = readPW4();
+    bool s5 = readPW5();
+    return s1 && s2 && s3 && s4 && s5;
 }
 
 bool BalinorPro::getPWMModes()
 {
-    bool r = false;
-    r = readPWM1Mode() && readPWM2Mode();
-    return r;
+    // Same short-circuit hazard as getPowerStatuses(): mode 0 (OFF) is
+    // falsy, so readPWM2Mode() must always run regardless of PWM1's mode.
+    int m1 = readPWM1Mode();
+    int m2 = readPWM2Mode();
+    return m1 >= 0 && m2 >= 0;
 }
 bool BalinorPro::getSensorData()
 {
@@ -1214,10 +1253,14 @@ bool BalinorPro::getSensorData()
         PowerParametersNP.s = IPS_OK;
     IDSetNumber(&PowerParametersNP,nullptr);
 
-    // Read the POWER Interfaces (both PI and PWM)
-    (getPowerStatuses()) ? PowerParametersNP.s = IPS_OK : PowerParametersNP.s = IPS_ALERT;
-    getPWMModes();
-
+    // Power port / PWM state: both TimerHit() and updateProperties() call
+    // getPowerStatuses()/getPWMModes() themselves right around this
+    // function, so re-reading them again here was pure duplicate serial
+    // traffic every single poll cycle — on a device already known to be
+    // timing-sensitive, that's a real suspect for occasional wrong reads
+    // on one port. Just reuse the already-current values instead.
+    PowerParametersNP.s = (BalinorData.s1 && BalinorData.s2 && BalinorData.s3
+                            && BalinorData.s4 && BalinorData.s5) ? IPS_OK : IPS_ALERT;
 
     return true;
 }

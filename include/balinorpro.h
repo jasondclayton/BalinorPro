@@ -81,8 +81,6 @@ class BalinorPro : public INDI::DefaultDevice, public INDI::WeatherInterface, pu
             bool setPWM2Mode(int mode);
             bool setPWM1Value(int rawValue);
             bool setPWM2Value(int rawValue);
-            void setPWM1ValueEditable(bool editable);
-            void setPWM2ValueEditable(bool editable);
             bool conmutePW(int boca);
 
         // Apply PortLabelsT[] into the PI1SP..PI5SP switch labels
@@ -94,6 +92,15 @@ class BalinorPro : public INDI::DefaultDevice, public INDI::WeatherInterface, pu
         // Power
             bool setPowerEnabled(uint8_t port, bool enabled);
             bool setPowerOnBoot();
+
+        // Re-apply BalinorData's already-current state to the power port
+        // switches every poll cycle, in case the one-time connect-time
+        // sync landed in the unreliable post-handshake window and got
+        // stuck. NOT done for PWM mode: unlike a simple relay toggle, a
+        // PWM mode transition takes the device noticeably longer to
+        // settle, so re-reading it a second later would just be stale and
+        // fight the user's own click.
+            void syncPowerSwitchDisplay();
 
         // Serial Communication Specifics
             void set_interface_attribs(int fd, int speed);
