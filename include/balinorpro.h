@@ -30,8 +30,6 @@ struct Balinor
     bool s5;
     int pwm1Mode;
     int pwm2Mode;
-    int pwm1Value;
-    int pwm2Value;
 };
 
 class BalinorPro : public INDI::DefaultDevice, public INDI::WeatherInterface, public INDI::PowerInterface
@@ -79,8 +77,11 @@ class BalinorPro : public INDI::DefaultDevice, public INDI::WeatherInterface, pu
             int readPWM2Mode();
             bool setPWM1Mode(int mode);
             bool setPWM2Mode(int mode);
-            bool setPWM1Value(int rawValue);
-            bool setPWM2Value(int rawValue);
+            bool setPWM1Value(double percent);
+            bool setPWM2Value(double percent);
+            bool sendPWMValue(const char *prefix, double percent);
+            bool sendPWMMode(const char *modePrefix, const char *valuePrefix, int mode, double percent);
+            bool readPWMDuties();
             bool conmutePW(int boca);
 
         // Apply PortLabelsT[] into the PI1SP..PI5SP switch labels
@@ -173,6 +174,10 @@ class BalinorPro : public INDI::DefaultDevice, public INDI::WeatherInterface, pu
             INumber PIValue[2];
             INumberVectorProperty PIValues[2];
 
+            // Duty cycle reported by the device
+            INumber PWMActualN[2];
+            INumberVectorProperty PWMActualNP;
+
         // Switches V2
 
             ISwitch PI1            [1];
@@ -224,11 +229,13 @@ class BalinorPro : public INDI::DefaultDevice, public INDI::WeatherInterface, pu
 
             static constexpr const char *READ_PW1MODE {"S6#"};
             static constexpr const char *READ_PW2MODE {"S7#"};
+            static constexpr const char *READ_PW1DUTY {"S8#"};
+            static constexpr const char *READ_PW2DUTY {"S9#"};
             static constexpr const char *OFFMODE {"0"};
             static constexpr const char *ONMODE {"1"};
             static constexpr const char *AUTOMODE {"2"};
-            static constexpr const char *CONMUTE_PW1MODE_A {"O"};
-            static constexpr const char *CONMUTE_PW2MODE_A {"J"};
+            static constexpr const char *CONMUTE_PW1MODE_A {"J"};
+            static constexpr const char *CONMUTE_PW2MODE_A {"O"};
             static constexpr const char *CIERRECMD {"#"};
             static constexpr const char *CONMUTE_PW1_VALUE {"Q"};
             static constexpr const char *CONMUTE_PW2_VALUE {"L"};
