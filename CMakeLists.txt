@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.13)
 PROJECT(balinorpro CXX C)
 
 set(BALINORPRO_VERSION_MAJOR 1)
-set(BALINORPRO_VERSION_MINOR 2)
+set(BALINORPRO_VERSION_MINOR 4)
 
 # INDI/KStars drivers are expected under /usr/share/indi. Default there on
 # Linux unless the user explicitly passed their own -DCMAKE_INSTALL_PREFIX.

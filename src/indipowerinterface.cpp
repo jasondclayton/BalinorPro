@@ -384,14 +384,18 @@ bool PowerInterface::syncCriticalPowerParameters()
                 {
                     case IPS_BUSY:
                         critialPowerParametersL[i].s = IPS_BUSY;
-                        DEBUGFDEVICE(m_defaultDevice->getDeviceName(), Logger::DBG_WARNING,
+                        // Only when it changes: this runs on every poll.
+                        if (preStates[i] != IPS_BUSY)
+                            DEBUGFDEVICE(m_defaultDevice->getDeviceName(), Logger::DBG_WARNING,
                                      "Warning: Parameter %s value (%g) is in the warning zone!",
                                      PowerParametersN[j].label, PowerParametersN[j].value);
                         break;
 
                     case IPS_ALERT:
                         critialPowerParametersL[i].s = IPS_ALERT;
-                        DEBUGFDEVICE(m_defaultDevice->getDeviceName(), Logger::DBG_WARNING,
+                        // Only when it changes: this runs on every poll.
+                        if (preStates[i] != IPS_ALERT)
+                            DEBUGFDEVICE(m_defaultDevice->getDeviceName(), Logger::DBG_WARNING,
                                      "Caution: Parameter %s value (%g) is in the danger zone!",
                                      PowerParametersN[j].label, PowerParametersN[j].value);
                         break;

@@ -77,8 +77,12 @@ el driver (ver constantes en
 | `S6#`   | Leer modo PWM 1 (0=OFF, 1=ON, 2=AUTO)      |
 | `S7#`   | Leer modo PWM 2                            |
 | `P#`, `U#`, `X#`, `Y#`, `Z#` | Conmutar salida de potencia 1-5 |
-| `O<n>#` | Fijar modo PWM 1 (`n`: 0/1/2)              |
-| `J<n>#` | Fijar modo PWM 2 (`n`: 0/1/2)              |
+| `S8#`   | Leer intensidad aplicada en PWM 1 (0-255)  |
+| `S9#`   | Leer intensidad aplicada en PWM 2 (0-255)  |
+| `J<n>#` | Fijar modo PWM 1 (`n`: 1=manual, 2=auto)   |
+| `O<n>#` | Fijar modo PWM 2 (`n`: 1=manual, 2=auto)   |
+| `Q<v>#` | Fijar intensidad PWM 1 (`v` = % x 100, 0-10000) |
+| `L<v>#` | Fijar intensidad PWM 2 (`v` = % x 100, 0-10000) |
 | `PE:xxxxx` | Fijar qué salidas quedan encendidas al arrancar |
 | `PF#`   | Reiniciar el dispositivo                   |
 | `PV`    | Consultar versión de firmware               |
@@ -121,4 +125,4 @@ Se agradecen las contribuciones, la notificación de errores, la información so
 
 ## Estado del proyecto
 
-Versión actual: 1.2 (`setVersion(1, 2)` en el constructor de `BalinorPro`).
+Versión actual: 1.4 (`setVersion(1, 4)` en el constructor de `BalinorPro`).
